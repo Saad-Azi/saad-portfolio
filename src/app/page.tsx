@@ -134,7 +134,14 @@ export default function Home() {
             2+ Years Production AI Experience
           </span>
           <span>Top 25 / 620 — AgentCraft Hackathon</span>
-          <span>Open Source Contributor — 20K+ Stars</span>
+          <a
+  href="https://github.com/NirDiamant/GenAI_Agents"
+  target="_blank"
+  rel="noopener noreferrer"
+  className="cursor-pointer hover:underline"
+>
+  <span>Open Source Contributor — 20K+ Stars</span>
+</a>
         </div>
       </section>
 

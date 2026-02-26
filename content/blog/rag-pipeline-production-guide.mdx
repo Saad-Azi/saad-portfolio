@@ -1,0 +1,165 @@
+---
+title: "How to Build a Production RAG Pipeline: From Prototype to Enterprise"
+description: "A practical guide to building production-ready RAG (Retrieval-Augmented Generation) systems with source citations, multimodal ingestion, and enterprise security. Based on real deployments."
+date: "2026-02-24"
+author: "Saad Aziz"
+tags: ["RAG", "LangChain", "Vector Database", "Production AI"]
+keywords: ["RAG pipeline", "production RAG", "retrieval augmented generation", "build RAG system", "enterprise RAG", "RAG tutorial", "vector database"]
+---
+
+## Why RAG Matters
+
+Large Language Models know a lot — but they don't know *your* data. **Retrieval-Augmented Generation (RAG)** bridges this gap by combining LLMs with your proprietary knowledge base, enabling accurate, source-cited answers from your documents.
+
+I've built RAG systems for healthcare (HIPAA-compliant), financial services, real estate, and enterprise knowledge management. Here's a practical guide based on what actually works in production.
+
+## RAG Architecture Overview
+
+A production RAG pipeline has five core components:
+
+1. **Document Ingestion** — Parse, chunk, and embed documents
+2. **Vector Store** — Store and index embeddings for fast retrieval
+3. **Retrieval** — Find the most relevant chunks for a given query
+4. **Generation** — Use an LLM to synthesize an answer from retrieved context
+5. **Source Attribution** — Link answers back to original document chunks
+
+## Step 1: Document Ingestion
+
+### Parsing Multiple Formats
+Real-world systems need to handle PDFs, DOCX, spreadsheets, CSVs, and sometimes scanned documents with OCR.
+
+```python
+from langchain_community.document_loaders import (
+    PyPDFLoader,
+    Docx2txtLoader,
+    CSVLoader,
+    UnstructuredExcelLoader,
+)
+```
+
+### Chunking Strategy
+Chunking is the most underrated part of RAG. Bad chunking = bad retrieval = bad answers.
+
+- **Chunk size**: 500-1000 tokens works well for most use cases
+- **Overlap**: 10-20% overlap prevents losing context at boundaries
+- **Semantic chunking**: Split on paragraph boundaries when possible
+
+```python
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+splitter = RecursiveCharacterTextSplitter(
+    chunk_size=800,
+    chunk_overlap=100,
+    separators=["\n\n", "\n", ". ", " "],
+)
+```
+
+### Metadata Enrichment
+Attach metadata to every chunk: source document name, page number, section heading, document type. This powers source attribution later.
+
+## Step 2: Vector Store Selection
+
+| Vector Store | Best For | My Experience |
+|---|---|---|
+| PgVector | Teams already using PostgreSQL | Used in my HIPAA healthcare RAG |
+| ChromaDB | Rapid prototyping, small-medium datasets | Used in enterprise chatbot |
+| FAISS | High-performance similarity search | Used for semantic caching |
+| Weaviate | Multi-modal and hybrid search | Used in financial compliance RAG |
+
+For most production systems, I recommend **PgVector** — it integrates with existing PostgreSQL infrastructure and supports both exact and approximate nearest neighbor search.
+
+## Step 3: Retrieval Strategy
+
+### Hybrid Search
+Combine vector similarity search with keyword search for better recall:
+
+```python
+from langchain.retrievers import EnsembleRetriever
+
+ensemble = EnsembleRetriever(
+    retrievers=[vector_retriever, bm25_retriever],
+    weights=[0.7, 0.3],
+)
+```
+
+### Reranking
+After initial retrieval, rerank results using a cross-encoder for higher precision. This dramatically improves answer quality.
+
+### Query Routing
+Not every question should hit the vector store. Build intelligent routing that:
+- Sends factual questions to RAG retrieval
+- Sends conversational messages to the LLM directly
+- Falls back to web search when knowledge base coverage is low
+
+This is exactly what I built in my hybrid RAG chatbot — automatic fallback to internet research when internal documents don't cover the query.
+
+## Step 4: Generation with Source Citations
+
+The key to building trust in RAG systems is **source attribution**. Every answer should reference the exact document chunks used.
+
+```python
+from langchain.chains import RetrievalQAWithSourcesChain
+
+chain = RetrievalQAWithSourcesChain.from_chain_type(
+    llm=llm,
+    chain_type="stuff",
+    retriever=retriever,
+    return_source_documents=True,
+)
+```
+
+In my enterprise RAG chatbot, every response includes clickable references to the source documents — with page numbers and section headings.
+
+## Step 5: Security & Compliance
+
+### HIPAA Compliance
+For healthcare RAG systems:
+- Encrypt data at rest and in transit
+- Implement PII detection and redaction
+- Use agent-level guardrails to prevent data leakage
+- Deploy on compliant infrastructure (AWS Lambda + S3)
+- Audit log every query and response
+
+### General Security
+- Implement access control per document collection
+- Rate limit API endpoints
+- Sanitize user inputs to prevent prompt injection
+- Monitor for data exfiltration patterns
+
+## Production Deployment
+
+### Infrastructure
+- **FastAPI** for the API layer
+- **Docker** for containerization
+- **NGINX** with SSL/TLS for the reverse proxy
+- **PostgreSQL (Neon)** for persistent storage
+- **Digital Ocean / AWS** for hosting
+
+### Monitoring
+Track these metrics:
+- **Retrieval relevance** — Are the right chunks being retrieved?
+- **Answer quality** — Are users satisfied with responses?
+- **Latency** — End-to-end response time
+- **Token usage** — Cost per query
+
+## Common Pitfalls
+
+1. **Chunking too aggressively** — Losing context at boundaries
+2. **Ignoring metadata** — Makes source attribution impossible
+3. **No fallback strategy** — System fails silently when knowledge base doesn't cover a query
+4. **Skipping reranking** — Retrieval precision drops significantly
+5. **Not testing with real queries** — Synthetic tests don't catch production edge cases
+
+## Getting Started
+
+Start simple:
+1. Load 10 documents into ChromaDB
+2. Build a basic retrieval chain with LangChain
+3. Add source citations
+4. Test with real user queries
+5. Iterate on chunking and retrieval strategy
+6. Move to PgVector when you need production infrastructure
+
+---
+
+*I build production RAG systems for enterprise clients. From HIPAA-compliant healthcare platforms to financial compliance tools — I can help you design and deploy a RAG architecture that works. [Get in touch](/contact).*
